@@ -150,7 +150,7 @@ PDF page position works the same way: stored locally, synced on reconnect.
 ## Live Classes
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/live-class.png" alt="Live class session" width="100%"/>
+  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/live-class.jpeg" alt="Live class session" width="100%"/>
 </p>
 
 Live sessions run on **LiveKit**. Token generation and room management are Supabase Edge Functions, the only server-side compute in the stack.
