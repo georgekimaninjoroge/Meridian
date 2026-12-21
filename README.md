@@ -15,7 +15,7 @@ Meridian flips the assumption. Offline is the default. Network access is a bonus
 ## Architecture
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/architecture.png" alt="Meridian architecture diagram"/>
+  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/architecture.jpeg" alt="Meridian architecture diagram"/>
 </p>
 
 Every other LMS does this:
