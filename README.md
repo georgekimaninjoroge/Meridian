@@ -14,7 +14,7 @@ Meridian treats the connection as the unreliable part. Course content is synced 
 <table>
 <tr>
 <td width="50%" valign="top">
-<h3>Lectures that survive the outage</h3>
+<h3>Offline lectures</h3>
 <ul>
 <li>Video and PDF notes side by side, in resizable panes</li>
 <li>Streams and saves for offline <b>at the same time</b></li>
@@ -43,7 +43,7 @@ Meridian treats the connection as the unreliable part. Course content is synced 
 </ul>
 </td>
 <td width="50%" valign="top">
-<h3>Attendance without the paper sheet</h3>
+<h3>QR attendance</h3>
 <ul>
 <li>Students scan a QR code to sign in</li>
 <li>Live classes mark presence by time spent (30 min)</li>
@@ -63,7 +63,7 @@ Meridian treats the connection as the unreliable part. Course content is synced 
 </ul>
 </td>
 <td width="50%" valign="top">
-<h3>Easy on small devices</h3>
+<h3>Storage management</h3>
 <ul>
 <li>Warns before storage runs out</li>
 <li>Clears old videos automatically</li>
@@ -96,7 +96,7 @@ Live          Browser ◄──── WebRTC ────► LiveKit
 
 ---
 
-## A video server that lives in your browser
+## Video server in your browser
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/offline-class.png" alt="Offline video playback" width="100%"/>
@@ -121,7 +121,7 @@ It keeps up to 20 chunks (~100 MB) in memory and prefetches the next 2.
 
 ---
 
-## Built for small disks
+## Fits small disks
 
 - **Quota monitor.** Checks `navigator.storage.estimate()` every 60 s on the dashboard, warns at 80% and 90%, and requests persistent storage.
 - **Cache janitor.** Evicts old video when the dashboard opens:
@@ -134,7 +134,7 @@ It keeps up to 20 chunks (~100 MB) in memory and prefetches the next 2.
 
 ---
 
-## Sessions that survive bad networks
+## Stays logged in
 
 Firebase Auth persists the login locally, and the user's profile and role are cached so pages open without a round-trip.
 
@@ -154,6 +154,33 @@ Video, audio, screen-share and chat on **LiveKit**. The API secret stays in Edge
 
 ---
 
+## Caching rules
+
+| Request | What the Service Worker does |
+|---|---|
+| Pages | Cache first, refresh in the background |
+| `admin.html` | Always network |
+| JS, CSS, icons, fonts from this origin | Cache first |
+| `/virtual-video/*` | Builds the response from 5 MB chunks |
+| Cross-origin | Left to the browser |
+
+---
+
+## Where data lives
+
+| Place | Holds |
+|---|---|
+| IndexedDB | Courses, lectures, assignments, announcements, enrolments, video chunks, PDFs, download state, quota snapshots |
+| Cache API | App shell, Plyr, PDF.js |
+| `localStorage` | Cached session and config, playback position |
+| Supabase Postgres | `users`, `courses`, `course_teachers`, `enrollments`, `lectures`, `assignments`, `announcements`, `assessments`, `questions`, `attempts`, `attendance`, `attendance_codes`, `storage_assets`, `storage_chunks` |
+| Supabase Storage | `lecture-media` bucket |
+| Firestore | User profiles, playback progress |
+
+Changes to courses, lectures, enrolments and more are pushed to open pages through Supabase Realtime.
+
+---
+
 ## Edge Functions
 
 | Function | Job |
@@ -168,3 +195,64 @@ Video, audio, screen-share and chat on **LiveKit**. The API secret stays in Edge
 | `livekit-egress-webhook` | Handles finished recordings |
 
 ---
+
+## Run it
+
+Plain HTML and ES modules, so there is nothing to build.
+
+```bash
+git clone https://github.com/georgekimaninjoroge/Meridian.git
+cd Meridian
+python -m http.server 8000
+```
+
+To use your own backend:
+
+1. Create Supabase, Firebase and LiveKit projects.
+2. Replace the Supabase URL in `JS/config.js`, `JS/session.js` and `sw.js`.
+3. Create the tables listed above and a `lecture-media` bucket. The schema is not in the repo yet.
+4. Set the secrets:
+
+| Service | Secrets |
+|---|---|
+| Firebase | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` |
+| Supabase | `SB_ANON_KEY`, `SB_SERVICE_KEY` |
+| LiveKit | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_URL`, `LIVEKIT_WS_URL` |
+| Recording | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT`, `S3_REGION`, `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_BUCKET_REPO` |
+
+5. Deploy the functions:
+
+```bash
+for fn in get-config media-upload media-proxy livekit-auto-start livekit-egress-webhook; do
+  supabase functions deploy $fn --no-verify-jwt
+done
+for fn in livekit-token livekit-start-room livekit-permission-grant; do
+  supabase functions deploy $fn
+done
+```
+
+---
+
+## Project layout
+
+```
+*.html                pages for students, teachers and admins
+sw.js                 Service Worker and virtual video filesystem
+JS/
+  db.js               IndexedDB wrapper
+  supabase.js         sync and Realtime
+  session.js          login and roles
+  S3.js               upload, streaming, offline download
+  livekit.js          live classes
+  cache-janitor.js    eviction
+  storage-monitor.js  quota warnings
+  config.js           runtime config
+supabase/functions/   Edge Functions
+dist/                 bundled Plyr and PDF.js
+```
+
+---
+
+## License
+
+Apache 2.0 © [George Kimani Njoroge](https://github.com/georgekimaninjoroge)
