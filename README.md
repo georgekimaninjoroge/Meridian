@@ -168,7 +168,3 @@ Video, audio, screen-share and chat on **LiveKit**. The API secret stays in Edge
 | `livekit-egress-webhook` | Handles finished recordings |
 
 ---
-
-## License
-
-Apache 2.0 © [George Kimani Njoroge](https://github.com/georgekimaninjoroge)
