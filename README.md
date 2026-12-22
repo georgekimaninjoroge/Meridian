@@ -9,14 +9,70 @@ Mainstream LMS platforms are designed around a connection that stays up. In much
 
 Meridian treats the connection as the unreliable part. Course content is synced to the device, the app shell is cached, and downloaded lectures play with the network off.
 
-## What you get
+## Features
 
-| Students | Teachers | Admins |
-|---|---|---|
-| Lectures and PDF notes side by side | Upload raw MP4, no encoding step | Manage users and courses |
-| Video cached while you watch | Go live in one click | Assign teachers |
-| Resume where you stopped | Build CATs, assignments and quizzes | Bulk enrol by ID prefix or grade and stream |
-| Live class with chat and screen-share | Grade submissions | Live-updating dashboard |
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>Lectures that survive the outage</h3>
+<ul>
+<li>Video and PDF notes side by side, in resizable panes</li>
+<li>Streams and saves for offline <b>at the same time</b></li>
+<li>Interrupted downloads skip chunks already saved</li>
+<li>Picks up at your last second and page</li>
+</ul>
+</td>
+<td width="50%" valign="top">
+<h3>Live classroom</h3>
+<ul>
+<li>Video, audio, screen-share and chat</li>
+<li>Raise your hand, teacher brings you on</li>
+<li>Teacher goes live in one click</li>
+<li>Scheduled classes can start themselves</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Assessments</h3>
+<ul>
+<li>CATs, quizzes and assignments</li>
+<li>MCQ, written and file-upload questions</li>
+<li>Timers with auto-submit, attempt limits, late rules</li>
+<li>Shuffled question order, auto-scored MCQs, written feedback</li>
+</ul>
+</td>
+<td width="50%" valign="top">
+<h3>Attendance without the paper sheet</h3>
+<ul>
+<li>Students scan a QR code to sign in</li>
+<li>Live classes mark presence by time spent (30 min)</li>
+<li>Students see their own attendance rate</li>
+<li>One-click CSV export, plus blank roll-call sheets</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h3>Admin</h3>
+<ul>
+<li>Manage users and courses</li>
+<li>Assign teachers to courses</li>
+<li>Bulk enrol by ID prefix, or by grade and stream</li>
+<li>Dashboard updates in real time</li>
+</ul>
+</td>
+<td width="50%" valign="top">
+<h3>Easy on small devices</h3>
+<ul>
+<li>Warns before storage runs out</li>
+<li>Clears old videos automatically</li>
+<li>Never evicts anything used in the last 48 hours</li>
+<li>App shell cached, so pages open fast</li>
+</ul>
+</td>
+</tr>
+</table>
 
 ---
 
