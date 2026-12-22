@@ -4,25 +4,7 @@
 
 <p align="center">
   <b>An LMS for the network you actually have.</b><br/>
-  Offline-first PWA · chunked video in a Service Worker · live classes · no build step
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/PWA-offline--first-5A0FC8" alt="PWA"/>
-  <img src="https://img.shields.io/badge/vanilla-JS-F7DF1E" alt="Vanilla JS"/>
-  <img src="https://img.shields.io/badge/Supabase-Edge%20%2B%20Storage-3ECF8E" alt="Supabase"/>
-  <img src="https://img.shields.io/badge/Firebase-Auth-FFCA28" alt="Firebase"/>
-  <img src="https://img.shields.io/badge/LiveKit-WebRTC-002CF2" alt="LiveKit"/>
-  <img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"/>
-</p>
-
-<p align="center">
-  <a href="#the-problem">Problem</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#a-video-server-that-lives-in-your-browser">Video</a> ·
-  <a href="#built-for-small-disks">Storage</a> ·
-  <a href="#live-classes">Live classes</a>
-</p>
+  </p>
 
 ---
 
