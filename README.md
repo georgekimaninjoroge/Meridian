@@ -252,7 +252,3 @@ dist/                 bundled Plyr and PDF.js
 ```
 
 ---
-
-## License
-
-Apache 2.0 © [George Kimani Njoroge](https://github.com/georgekimaninjoroge)
