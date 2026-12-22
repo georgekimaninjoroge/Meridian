@@ -2,215 +2,137 @@
   <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/meridian.png" alt="Meridian" width="100%"/>
 </p>
 
+<p align="center">
+  <b>An LMS for the network you actually have.</b><br/>
+  Offline-first PWA · chunked video in a Service Worker · live classes · no build step
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PWA-offline--first-5A0FC8" alt="PWA"/>
+  <img src="https://img.shields.io/badge/vanilla-JS-F7DF1E" alt="Vanilla JS"/>
+  <img src="https://img.shields.io/badge/Supabase-Edge%20%2B%20Storage-3ECF8E" alt="Supabase"/>
+  <img src="https://img.shields.io/badge/Firebase-Auth-FFCA28" alt="Firebase"/>
+  <img src="https://img.shields.io/badge/LiveKit-WebRTC-002CF2" alt="LiveKit"/>
+  <img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="License"/>
+</p>
+
+<p align="center">
+  <a href="#the-problem">Problem</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#a-video-server-that-lives-in-your-browser">Video</a> ·
+  <a href="#built-for-small-disks">Storage</a> ·
+  <a href="#live-classes">Live classes</a>
+</p>
+
+---
+
 ## The Problem
 
-Canvas, Moodle, and Google Classroom share one fatal assumption: the network is always there. The moment it drops, they stop working. No fallback, no queue, no recovery.
+Mainstream LMS platforms are designed around a connection that stays up. In much of Kenya, and across the Global South, it doesn't. Signal drops mid-lecture, campus WiFi cuts out, data bundles run dry.
 
-For students in Sub-Saharan Africa, Southeast Asia, rural India, and Latin America, that's not an edge case. It's the norm. A student in Nairobi on 3G mid-lecture loses their place. A student in Jakarta when campus WiFi cuts at 8pm loses the session entirely.
+Meridian treats the connection as the unreliable part. Course content is synced to the device, the app shell is cached, and downloaded lectures play with the network off.
 
-Meridian flips the assumption. Offline is the default. Network access is a bonus when available.
+## What you get
+
+| Students | Teachers | Admins |
+|---|---|---|
+| Lectures and PDF notes side by side | Upload raw MP4, no encoding step | Manage users and courses |
+| Video cached while you watch | Go live in one click | Assign teachers |
+| Resume where you stopped | Build CATs, assignments and quizzes | Bulk enrol by ID prefix or grade and stream |
+| Live class with chat and screen-share | Grade submissions | Live-updating dashboard |
 
 ---
 
 ## Architecture
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/architecture.jpeg" alt="Meridian architecture diagram"/>
+  <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/architecture.jpeg" alt="Meridian architecture diagram" width="100%"/>
 </p>
 
-Every other LMS does this:
+Three pieces:
+
+- **Browser PWA.** Course data is read from IndexedDB. A Service Worker caches the app shell and serves video.
+- **Cloud services.** Supabase for data and files, Firebase for identity and roles, LiveKit for real-time media.
+- **Edge Functions.** Deno functions for config, media upload and proxy, and live rooms. There is no app server.
 
 ```
-UI ──────────────────────► Cloud
-     (breaks when offline)
+Course data   Supabase ── sync ──► IndexedDB ──► UI
+Video         Storage ──► media-proxy ──► Service Worker ──► Plyr
+Live          Browser ◄──── WebRTC ────► LiveKit
 ```
-
-Meridian does this:
-
-```
-UI ──► IndexedDB ◄──────── Cloud (sync only, when online)
-           ▲
-    source of truth
-    on every read
-```
-
-The UI never reads from the cloud. All reads go through IndexedDB. Supabase is consulted only to pull updates and push progress when a connection exists. The app is fully functional from first load regardless of network state.
-
-### Layers
-
-| Layer | Role |
-|---|---|
-| **UI** | All reads from IndexedDB. Zero direct cloud reads |
-| **IndexedDB** | On-device source of truth: courses, lectures, chunks, metadata, quota |
-| **Service Worker** | Cache-first app shell, network-first data, offline fallback, virtual video filesystem |
-| **Firebase Auth** | JWT issuance with `browserLocalPersistence` that survives browser close |
-| **Supabase Postgres** | Course data, enrollments, assessments, progress sync |
-| **Supabase Storage** | Chunked video and PDF blobs via HTTP Range requests |
-| **Supabase Edge Functions** | Auth-gated media proxy, upload handler, LiveKit token and room management |
-| **LiveKit** | Real-time video, audio, screen-share, and chat for live lectures |
 
 ---
 
-## Offline Media Delivery
+## A video server that lives in your browser
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/offline-class.png" alt="Offline video playback" width="100%"/>
 </p>
 
-Video is the hardest piece of offline delivery. Meridian handles it without a custom server, transcoding pipeline, or CDN dependency.
+No transcoding, no FFmpeg, no media server.
 
-### How chunked streaming works
+**Upload.** The browser slices the MP4 into 5 MB chunks and sends each to `media-upload`, with up to 3 attempts per chunk.
 
-Teachers upload raw MP4. No encoding, no FFmpeg, no processing step.
-
-The upload client (`MediaUploader`) slices the file into **5 MB chunks** and POSTs each to the `media-upload` Edge Function with exponential backoff retry (3 attempts at 1s, 2s, 4s). Each chunk lands at `lecture-media/{assetId}/{00000}` in Supabase Storage and gets recorded in `storage_chunks`.
-
-On playback, a **virtual video filesystem** in the Service Worker intercepts all `Range` requests to `/virtual-video/{assetId}`:
+**Stream.** The player requests `/virtual-video/{assetId}`, a file that doesn't exist. The Service Worker answers it:
 
 ```
-Plyr  >>>  GET /virtual-video/{assetId}  Range: bytes=0-1048575
-SW    >>>  calculates which 5 MB chunks to fetch
-SW    >>>  GET media-proxy?assetId=...&chunk=0  (Supabase Edge Fn)
-SW    >>>  slices bytes, returns 206 Partial Content
-Plyr  >>>  plays seamlessly, no buffering stall
+Plyr  →  GET /virtual-video/{assetId}   Range: bytes=0-1048575
+SW    →  works out which 5 MB chunks cover that range
+SW    →  fetches them from media-proxy
+SW    →  slices the bytes, returns 206 Partial Content
 ```
 
-The SW keeps an in-memory chunk cache (capped at 20 chunks, around 100 MB) and prefetches the next 2 chunks in the background as playback progresses. No blob assembly required, no full download before play starts.
+It keeps up to 20 chunks (~100 MB) in memory and prefetches the next 2.
 
-### Resumable offline download
-
-`MediaDownloader` fetches all chunks into IndexedDB (`video_chunks` store). Each chunk is a binary blob keyed by `{assetId}_{chunkIndex}`. A dropped connection mid-download resumes from the exact chunk it stopped at since download state persists in `download_metadata`. Once complete, playback assembles a local `Blob` URL and runs entirely without a network request.
+**Go offline.** While you watch, `MediaDownloader` saves every chunk to IndexedDB. If the connection drops, the next run skips what it already has. Once complete, playback switches to a local `Blob` URL and needs no network.
 
 ---
 
-## Smart Cache Orchestration
+## Built for small disks
 
-The Service Worker reads `navigator.connection.effectiveType` on each fetch and adapts:
+- **Quota monitor.** Checks `navigator.storage.estimate()` every 60 s on the dashboard, warns at 80% and 90%, and requests persistent storage.
+- **Cache janitor.** Evicts old video when the dashboard opens:
 
-| Connection | Behaviour |
+| Rule | Evicted after |
 |---|---|
-| WiFi | Auto-cache video chunks and lecture notes |
-| 4G / 3G | Cache notes only, skip video to protect data budget |
-| Offline | Serve fully from IndexedDB and Cache API |
-
-No download button. Content is ready before the student needs it.
-
-### Storage quota guard
-
-`StorageMonitor` polls `navigator.storage.estimate()` every 60 seconds and writes a snapshot to IndexedDB:
-
-- **At 80%:** amber banner injected into the page; video caching pauses; PDFs and notes continue
-- **At 90%:** red banner; all new video chunk writes are hard-blocked
-
-On first run, `StorageMonitor` requests `navigator.storage.persist()`. If granted, the browser switches from the roughly 2 GB best-effort quota to a disk-based persistent quota. Silent, no UI prompt.
-
-### Activity-weighted TTL eviction
-
-`CacheJanitor` runs silently on every app open and evicts stale video chunks from IndexedDB:
-
-| Rule | TTL |
-|---|---|
-| Base | 14 days since `lastAccessedAt` |
-| App inactive 7+ days | TTL halved to 7 days |
-| Course 100% complete | Fast-track to 7 days |
-| Accessed within 48 hours | Never evict |
-
-Priority order: oldest access first, then largest file size, then completed courses. `CacheJanitor.touch(lectureId)` resets the clock on every play event.
+| Default | 14 days unused |
+| App not opened for 7+ days | 7 days unused |
+| Used in the last 48 hours | Never |
 
 ---
 
-## Authentication Without a Server
+## Sessions that survive bad networks
 
-On first login, Firebase Auth issues a JWT stored in IndexedDB alongside the user profile and role. Session restoration on reopen is instant with no network round-trip required.
+Firebase Auth persists the login locally, and the user's profile and role are cached so pages open without a round-trip.
 
-`navigator.onLine` only checks whether the NIC is up, not whether packets actually reach the internet. It fails silently behind dead routers and captive portals. Meridian's `isReallyOnline()` does a real `HEAD` probe to the Supabase endpoint with an 800ms `AbortSignal.timeout` before trusting the "online" path.
+`navigator.onLine` only says a network interface is up, not that packets get anywhere. Meridian sends a real `HEAD` probe with an 800 ms timeout, which catches dead routers and captive portals.
 
-```
-Online:   Firebase token refreshes in the background every 50 min (tokens expire at 1h)
-Offline:  Cached token trusted as-is; app fully functional
-Logout:   Always explicit. Closing the tab never logs you out.
-```
-
-### Role-based access
-
-Three roles: `student`, `teacher`, `admin`. Role is stored in Firestore and cached in IndexedDB. Every page checks role on load and redirects if mismatched. Edge Functions re-verify the Firebase JWT on every request so no server-side session is needed.
+Playback position and PDF page are saved to `localStorage` every 30 s and copied to Firestore when online, so another device can pick them up.
 
 ---
 
-## Cross-Device Progress Sync
-
-Playback position writes to `localStorage` every 30 seconds during a lecture. When the device comes online, the Service Worker pushes it to Supabase Postgres. Login from another device restores the exact position.
-
-`localStorage` for speed. Supabase as cross-device truth.
-
-PDF page position works the same way: stored locally, synced on reconnect.
-
----
-
-## Live Classes
+## Live classes
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/live-class.jpeg" alt="Live class session" width="100%"/>
 </p>
 
-Live sessions run on **LiveKit**. Token generation and room management are Supabase Edge Functions, the only server-side compute in the stack.
-
-### Flow
-
-```
-Teacher clicks "Start Class"
-  >>> livekit-start-room Edge Fn creates room and configures Auto Egress
-  >>> LiveKit records session to Supabase Storage ({lectureId}_recording.mp4)
-  >>> livekit-egress-webhook fires on room end and writes asset ID to lecture record
-  >>> Recording immediately available as a standard chunked video lecture
-```
-
-Students join via `livekit-token` Edge Fn, which issues a scoped participant token after verifying enrollment. Features: video, audio, screen-share, real-time chat, all client-side via `livekit-client@2`.
-
-The LiveKit JS client is lazily imported. Pages that don't use live classes pay zero cost.
-
----
-
-## Assessments
-
-Teachers create CATs, assignments, and quizzes per course. Assessment data lives in Supabase Postgres (`assessments`, `questions`, `attempts` tables) and syncs into IndexedDB on load. Students submit attempts client-side and results sync to Supabase when online.
-
----
-
-## Realtime Sync
-
-`supabase.js` exposes `subscribeToTable(table, onChange)`, a thin wrapper over the Supabase Realtime `postgres_changes` subscription. Used selectively for enrollment updates and live attendance. The Supabase JS client is lazily imported so only pages that subscribe to live changes load it.
-
----
-
-## Storage Layout
-
-| Store | Engine | Contents |
-|---|---|---|
-| `courses` / `lectures` | IndexedDB | Metadata, week structure |
-| `assignments` / `announcements` | IndexedDB | Per-course content |
-| `enrollments` | IndexedDB | Student to course mapping |
-| `video_chunks` | IndexedDB | 5 MB binary blobs per chunk |
-| `pdf_blobs` | IndexedDB | Full PDF binary |
-| `download_metadata` | IndexedDB | Chunk progress, `lastAccessedAt`, `courseProgress` |
-| `storage_usage` | IndexedDB | Quota snapshots every 60 seconds |
-| `auth_sessions` | IndexedDB | JWT, user profile, role |
-| `playback_progress` | LocalStorage | Position synced to Supabase on reconnect |
-| App shell | Cache API | HTML, CSS, JS, fonts, icons |
+Video, audio, screen-share and chat on **LiveKit**. The API secret stays in Edge Functions; the browser only gets a short-lived join token. The client library is lazy-loaded, so other pages don't pay for it. Scheduled lectures can be auto-started by a cron-triggered function.
 
 ---
 
 ## Edge Functions
- 
-Seven Deno functions run on Supabase Edge. All verify Firebase JWTs manually since Supabase's built-in check rejects Firebase tokens. Responsibilities:
- 
-- **Config delivery** — returns Firebase config publicly; gates the Supabase anon key behind auth
-- **Media upload** — receives 5 MB chunks, writes to Supabase Storage and records in the DB
-- **Media proxy** — verifies enrollment then streams chunk bytes to the Service Worker
-- **LiveKit token** — issues a scoped participant token for students joining a live session
-- **Room management** — teacher-gated function that creates the room and configures Auto Egress recording
-- **Egress webhook** — fires when a session ends and writes the recording asset ID to the lecture record
-- **Room lifecycle** — scheduled internal function for room cleanup and auto-start logic
+
+| Function | Job |
+|---|---|
+| `get-config` | Client config |
+| `media-upload` | Receives chunks, writes to Storage and the database |
+| `media-proxy` | Streams chunks back |
+| `livekit-token` | Issues join tokens |
+| `livekit-start-room` | Creates the room, starts recording |
+| `livekit-auto-start` | Starts scheduled lectures |
+| `livekit-permission-grant` | Changes a participant's publish rights |
+| `livekit-egress-webhook` | Handles finished recordings |
 
 ---
 
