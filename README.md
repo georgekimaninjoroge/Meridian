@@ -1,12 +1,7 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/georgekimaninjoroge/Meridian/main/assets/meridian.png" alt="Meridian" width="100%"/>
+    <b>An LMS for the network you actually have.</b><br/>
 </p>
-
-<p align="center">
-  <b>An LMS for the network you actually have.</b><br/>
-  </p>
-
----
 
 ## The Problem
 
